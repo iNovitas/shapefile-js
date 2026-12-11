@@ -1,6 +1,7 @@
 # Shapefile.js
 
 Pure JavaScript library for parsing Shapefiles, returns Geojson projected into WGS84 lat lons.
+For shapefiles with Z coordinates, available heights are included in projection transformations.
 
 ## Usage
 

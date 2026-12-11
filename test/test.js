@@ -141,6 +141,46 @@ describe('Shp', function () {
     });
   });
   describe('z', function () {
+    it('should include z coordinates in projection transformations', function () {
+      return get('http://localhost:3000/test/data/export_multipointz.shp').then(function (buffer) {
+        const transformedCoordinates = [];
+        const trans = {
+          inverse: function (coordinates) {
+            transformedCoordinates.push(coordinates);
+            return [coordinates[0], coordinates[1], coordinates[2] + 1];
+          }
+        };
+        const parsed = new ParseShp(new DataView(buffer), trans);
+        parsed.rows[0].coordinates[0][2].should.equal(1201);
+        const zCoordinates = transformedCoordinates.filter(coordinates => coordinates.length === 3);
+        zCoordinates.should.have.length(3);
+        const coordinateView = new DataView(new ArrayBuffer(24));
+        [1, 2, 3].forEach((coordinate, index) => {
+          coordinateView.setFloat64(index * 8, coordinate, true);
+        });
+        const callsBeforeParsing = transformedCoordinates.length;
+        parsed.parseCoord(coordinateView, 0, 16).should.deep.equal([1, 2, 3]);
+        transformedCoordinates.should.have.length(callsBeforeParsing);
+        zCoordinates.forEach(function (coordinates) {
+          coordinates.should.have.length(3);
+        });
+      });
+    });
+    it('should include z coordinates when transforming polyline vertices', function () {
+      return get('http://localhost:3000/test/data/export_polylinez.shp').then(function (buffer) {
+        const transformedCoordinates = [];
+        const trans = {
+          inverse: function (coordinates) {
+            transformedCoordinates.push(coordinates);
+            return [coordinates[0], coordinates[1], coordinates[2] + 1];
+          }
+        };
+        const parsed = new ParseShp(new DataView(buffer), trans);
+        const zCoordinates = transformedCoordinates.filter(coordinates => coordinates.length === 3);
+        zCoordinates.should.have.length(6);
+        parsed.rows[0].coordinates[0][0][2].should.equal(801);
+      });
+    });
     it('should work with multipoint z', function () {
       return shp('http://localhost:3000/test/data/export_multipointz').then(function (resp) {
         return resp.features[0].geometry.coordinates;
