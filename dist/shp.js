@@ -10895,7 +10895,34 @@
     }
     return out;
   };
-  const parseZip = async function (buffer, whiteList) {
+  function normalizeTargetArgs(whiteList, toEpsg) {
+    const isEpsgCode = typeof whiteList === 'number' ||
+      (typeof whiteList === 'string' && /^(?:EPSG:)?\d+$/i.test(whiteList.trim()));
+    if (isEpsgCode && toEpsg === undefined) {
+      return {
+        whiteList: undefined,
+        toEpsg: whiteList
+      };
+    }
+    return {
+      whiteList,
+      toEpsg
+    };
+  }
+  function getTargetProjection(toEpsg) {
+    if (typeof toEpsg !== 'string' && typeof toEpsg !== 'number') {
+      throw new TypeError('toEpsg must be an EPSG code');
+    }
+    const code = String(toEpsg).trim();
+    if (!/^(?:EPSG:)?\d+$/i.test(code)) {
+      throw new TypeError('toEpsg must be an EPSG code');
+    }
+    return `EPSG:${code.replace(/^EPSG:/i, '')}`;
+  }
+  const parseZip = async function (buffer, whiteList, toEpsg) {
+    const args = normalizeTargetArgs(whiteList, toEpsg);
+    whiteList = args.whiteList;
+    toEpsg = args.toEpsg;
     let key;
     buffer = toUitn8Arr(buffer);
     const zip = await unzip(buffer);
@@ -10909,7 +10936,7 @@
         names.push(key.slice(0, -4));
         zip[key.slice(0, -3) + key.slice(-3).toLowerCase()] = zip[key];
       } else if (key.slice(-4).toLowerCase() === '.prj') {
-        zip[key.slice(0, -3) + key.slice(-3).toLowerCase()] = proj4(zip[key]);
+        zip[key.slice(0, -3) + key.slice(-3).toLowerCase()] = zip[key];
       } else if (key.slice(-5).toLowerCase() === '.json' || whiteList.indexOf(key.split('.').pop()) > -1) {
         names.push(key.slice(0, -3) + key.slice(-3).toLowerCase());
       } else if (key.slice(-4).toLowerCase() === '.dbf' || key.slice(-4).toLowerCase() === '.cpg') {
@@ -10932,7 +10959,7 @@
         if (zip[name + '.dbf']) {
           dbf = parseDbf(zip[name + '.dbf'], zip[name + '.cpg']);
         }
-        parsed = combine([parseShp(zip[name + '.shp'], zip[name + '.prj']), dbf]);
+        parsed = combine([_parseShp(zip[name + '.shp'], zip[name + '.prj'], toEpsg), dbf]);
         parsed.fileName = name;
       }
       return parsed;
@@ -10943,24 +10970,16 @@
       return geojson;
     }
   };
-  async function getZip(base, whiteList) {
+  async function getZip(base, whiteList, toEpsg) {
     const a = await binaryAjax(base);
-    return parseZip(a, whiteList);
+    return parseZip(a, whiteList, toEpsg);
   }
-  const handleShp = async (base) => {
+  const handleShp = async (base, toEpsg) => {
     const args = await Promise.all([
       binaryAjax(base, 'shp'),
       binaryAjax(base, 'prj')
     ]);
-    let prj = false;
-    try {
-      if (args[1]) {
-        prj = proj4(args[1]);
-      }
-    } catch (e) {
-      prj = false;
-    }
-    return parseShp(args[0], prj);
+    return _parseShp(args[0], args[1], toEpsg);
   };
   const handleDbf = async (base) => {
     const [dbf, cpg] = await Promise.all([
@@ -10976,48 +10995,61 @@
     const url = new URL(base, globalThis?.document?.location);
     return url.pathname.slice(-4).toLowerCase() === suffix;
   };
-  const fromObject = ({ shp, dbf, cpg, prj }) => {
+  const fromObject = ({ shp, dbf, cpg, prj, toEpsg: objectToEpsg }, toEpsg) => {
     const things = [
-      _parseShp(shp, prj)
+      _parseShp(shp, prj, toEpsg === undefined ? objectToEpsg : toEpsg)
     ];
     if (dbf) {
       things.push(_parseDbf(dbf, cpg));
     }
     return combine(things);
   };
-  const getShapefile = async function (base, whiteList) {
+  const getShapefile = async function (base, whiteList, toEpsg) {
+    const args = normalizeTargetArgs(whiteList, toEpsg);
+    whiteList = args.whiteList;
+    toEpsg = args.toEpsg;
     if (typeof base !== 'string') {
       if (isArrayBuffer(base) || ArrayBuffer.isView(base) || isDataView(base)) {
-        return parseZip(base);
+        return parseZip(base, whiteList, toEpsg);
       }
       if (base.shp) {
-        return fromObject(base);
+        return fromObject(base, toEpsg);
       }
       throw new TypeError('must be a string, some sort of Buffer, or an object with at least a .shp property')
     }
     if (checkSuffix(base, '.zip')) {
-      return getZip(base, whiteList);
+      return getZip(base, whiteList, toEpsg);
     }
     if (checkSuffix(base, '.shp')) {
       base = base.slice(0, -4);
     }
     const results = await Promise.all([
-      handleShp(base),
+      handleShp(base, toEpsg),
       handleDbf(base)
     ]);
     return combine(results);
   };
-  const _parseShp = function (shp, prj) {
+  const _parseShp = function (shp, prj, toEpsg) {
     shp = toDataView(shp);
+    const sourcePrj = prj;
     prj = toString(prj);
-    if (typeof prj === 'string') {
+    let transform;
+    if (toEpsg !== undefined && toEpsg !== null) {
+      const target = getTargetProjection(toEpsg);
+      const source = sourcePrj && sourcePrj.oProj ? sourcePrj.oProj : prj || 'EPSG:4326';
+      transform = proj4(target, source);
+    } else if (sourcePrj && typeof sourcePrj.inverse === 'function') {
+      transform = sourcePrj;
+    } else if (typeof prj === 'string') {
       try {
-        prj = proj4(prj);
+        transform = proj4(prj);
       } catch (e) {
-        prj = false;
+        transform = false;
       }
+    } else {
+      transform = prj || false;
     }
-    return parseShp(shp, prj);
+    return parseShp(shp, transform);
   };
   const _parseDbf = function (dbf, cpg) {
     dbf = toDataView(dbf);

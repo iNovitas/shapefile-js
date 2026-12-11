@@ -1,5 +1,6 @@
 
-import shp from '../lib/index.js';
+import shp, { parseShp } from '../lib/index.js';
+import proj4 from 'proj4';
 import { should as shouldRaw, use } from 'chai';
 import { ParseShp } from '../lib/parseShp.js';
 import chaiAsPromised from 'chai-as-promised';
@@ -241,6 +242,45 @@ describe('Shp', function () {
           ]
         ]
       ]);
+    });
+  });
+  describe('target projection', function () {
+    it('should transform parseShp output to the requested EPSG', function () {
+      return get('http://localhost:3000/test/data/export_multipointz.shp').then(function (buffer) {
+        const parsed = parseShp(new DataView(buffer), 'EPSG:4326', 'EPSG:3857');
+        const expected = proj4('EPSG:4326', 'EPSG:3857').forward([-123, 48, 1200]);
+        parsed[0].coordinates[0].forEach(function (coordinate, index) {
+          coordinate.should.be.closeTo(expected[index], 0.01);
+        });
+      });
+    });
+    it('should accept a target EPSG when loading a shapefile URL', function () {
+      return shp('http://localhost:3000/test/data/export_multipointz', 3857).then(function (result) {
+        const expected = proj4('EPSG:4326', 'EPSG:3857').forward([-123, 48, 1200]);
+        result.features[0].geometry.coordinates[0].forEach(function (coordinate, index) {
+          coordinate.should.be.closeTo(expected[index], 0.01);
+        });
+      });
+    });
+    it('should accept a target EPSG when loading a ZIP buffer', async function () {
+      const buffer = await get('http://localhost:3000/test/data/train_stations.zip');
+      const [source, target] = await Promise.all([shp(buffer), shp(buffer, 3857)]);
+      const expected = proj4('EPSG:4326', 'EPSG:3857').forward(source.features[0].geometry.coordinates);
+      target.features[0].geometry.coordinates.forEach(function (coordinate, index) {
+        coordinate.should.be.closeTo(expected[index], 0.01);
+      });
+    });
+    it('should accept a toEpsg property on shapefile objects', async function () {
+      const buffer = await get('http://localhost:3000/test/data/export_multipointz.shp');
+      const result = await shp({
+        shp: buffer,
+        prj: 'EPSG:4326',
+        toEpsg: 3857
+      });
+      const expected = proj4('EPSG:4326', 'EPSG:3857').forward([-123, 48, 1200]);
+      result.features[0].geometry.coordinates[0].forEach(function (coordinate, index) {
+        coordinate.should.be.closeTo(expected[index], 0.01);
+      });
     });
   });
   describe('empty attributes table', function () {

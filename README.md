@@ -1,7 +1,25 @@
 # Shapefile.js
 
-Pure JavaScript library for parsing Shapefiles, returns Geojson projected into WGS84 lat lons.
+Pure JavaScript library for parsing Shapefiles, returning GeoJSON coordinates in WGS84 by default.
 For shapefiles with Z coordinates, available heights are included in projection transformations.
+
+By default, coordinates are returned in WGS84. When a source projection file is missing, the source
+coordinates are assumed to be WGS84. To use a different EPSG coordinate system, pass its code (as a
+number or string) as the second argument when loading a file, ZIP, or ZIP buffer:
+
+```js
+const geojson = await shp('files/pandr.zip', 2056);
+```
+
+For the named `parseShp` function, pass the target EPSG as its third argument after the source
+projection:
+
+```js
+import { parseShp } from 'shpjs';
+const geojson = parseShp(shpBuffer, prjBuffer, 2056);
+```
+
+When passing a shapefile object to `shp`, the target can also be supplied as a `toEpsg` property.
 
 ## Usage
 
