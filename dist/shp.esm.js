@@ -10820,9 +10820,9 @@ function parseDbf (buffer, encoding) {
 }
 
 const URL = globalThis.URL;
-const toUitn8Arr = (b) => {
+const toUitn8Arr = b => {
   if (!b) {
-    throw new Error("forgot to pass buffer");
+    throw new Error('forgot to pass buffer');
   }
   if (isArrayBuffer(b)) {
     return new Uint8Array(b);
@@ -10833,27 +10833,23 @@ const toUitn8Arr = (b) => {
     }
     return new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
   }
-  throw new Error("invalid buffer like object");
+  throw new Error('invalid buffer like object')
 };
 const txtDecoder = new TextDecoder();
 const toString = (possibleString) => {
   if (!possibleString) {
     return;
   }
-  if (typeof possibleString === "string") {
+  if (typeof possibleString === 'string') {
     return possibleString;
   }
-  if (
-    isArrayBuffer(possibleString) ||
-    ArrayBuffer.isView(possibleString) ||
-    isDataView(possibleString)
-  ) {
+  if (isArrayBuffer(possibleString) || ArrayBuffer.isView(possibleString) || isDataView(possibleString)) {
     return txtDecoder.decode(possibleString);
   }
 };
-const toDataView = (b) => {
+const toDataView = b => {
   if (!b) {
-    throw new Error("forgot to pass buffer");
+    throw new Error('forgot to pass buffer');
   }
   if (isDataView(b)) {
     return b;
@@ -10864,25 +10860,19 @@ const toDataView = (b) => {
   if (isArrayBuffer(b.buffer)) {
     return new DataView(b.buffer, b.byteOffset, b.byteLength);
   }
-  throw new Error("invalid buffer like object");
+  throw new Error('invalid buffer like object')
 };
 
 function isArrayBuffer(subject) {
-  return (
-    subject instanceof globalThis.ArrayBuffer ||
-    Object.prototype.toString.call(subject) === "[object ArrayBuffer]"
-  );
+  return subject instanceof globalThis.ArrayBuffer || Object.prototype.toString.call(subject) === '[object ArrayBuffer]';
 }
 function isDataView(subject) {
-  return (
-    subject instanceof globalThis.DataView ||
-    Object.prototype.toString.call(subject) === "[object DataView]"
-  );
+  return subject instanceof globalThis.DataView || Object.prototype.toString.call(subject) === '[object DataView]'
 }
 
 const combine = function ([shp, dbf]) {
   const out = {};
-  out.type = "FeatureCollection";
+  out.type = 'FeatureCollection';
   out.features = [];
   let i = 0;
   const len = shp.length;
@@ -10891,9 +10881,9 @@ const combine = function ([shp, dbf]) {
   }
   while (i < len) {
     out.features.push({
-      type: "Feature",
+      type: 'Feature',
       geometry: shp[i],
-      properties: dbf[i] || {},
+      properties: dbf[i] || {}
     });
     i++;
   }
