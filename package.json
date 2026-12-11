@@ -3,7 +3,9 @@
   "version": "6.2.0",
   "description": "Load shapefiles in pure JavaScript",
   "main": "lib/index.js",
+  "types": "./index.d.ts",
   "exports": {
+    "types": "./index.d.ts",
     "import": "./lib/index.js",
     "require": "./dist/shp.js"
   },

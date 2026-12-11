@@ -27,6 +27,8 @@ For use in node, rollup, webpack and where ever ESM modules are used we have a l
 
     npm install shpjs --save
 
+TypeScript declarations are included with the package.
+
 If you need a stand alone file to include in your webpage the old fashioned way then you can grab the built version that's either included in the repo or you can use unpkg.
 
     https://unpkg.com/shpjs@latest/dist/shp.js
